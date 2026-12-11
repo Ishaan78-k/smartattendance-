@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Notes | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="teacher" data-page="upload-notes" data-title="Upload Notes" data-subtitle="Share PDF study material">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="grid-eq" style="grid-template-columns:1fr 1.3fr">
+        <div class="card"><div class="card-title" style="margin-bottom:16px">Upload a PDF</div>
+          <form id="noteForm">
+            <div class="form-group"><label class="form-label">Title</label><input class="form-control" id="title" required placeholder="e.g. Unit 3 – Trees"></div>
+            <div class="form-group"><label class="form-label">Subject</label><select class="form-control" id="subject" required></select></div>
+            <div class="upload-zone" id="drop"><div class="ic">📕</div><h3>Drop PDF here or click to browse</h3><p>PDF only · max 10 MB</p><p id="fileName" style="margin-top:8px;color:var(--primary);font-weight:600"></p></div>
+            <input type="file" id="file" accept="application/pdf,.pdf" class="hidden">
+            <button class="btn btn-primary btn-block mt-4" type="submit" id="upBtn">⬆ Upload Notes</button></form></div>
+        <div class="card"><div class="card-title" style="margin-bottom:16px">Uploaded Notes</div><div id="list"></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  const fi = $('file'), drop = $('drop');
+  drop.onclick = () => fi.click(); fi.onchange = () => $('fileName').textContent = fi.files[0] ? fi.files[0].name : '';
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e => { fi.files = e.dataTransfer.files; fi.onchange(); });
+
+  async function load() {
+    const notes = await api('/notes');
+    $('list').innerHTML = notes.length ? notes.map(n => `<div class="live-row" style="align-items:center;gap:10px"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div class="file-icon" style="flex-shrink:0">📕</div><div style="min-width:0"><div style="font-weight:600">${esc(n.title)}</div><div class="text-muted" style="font-size:12px">${esc(n.subject_name)} · ${fmtSize(n.size)} · ${fmtDate(n.uploaded_at)}</div></div></div>
+      <div class="actions"><button class="btn btn-secondary btn-sm" data-dl="${n.id}" data-name="${esc(n.filename)}">⬇</button><button class="btn btn-danger btn-sm" data-del="${n.id}">🗑</button></div></div>`).join('') : '<div class="empty"><div class="ic">📭</div>No notes uploaded yet</div>';
+  }
+  $('list').onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.dataset.dl) await downloadFile(`/notes/${b.dataset.dl}/download`, b.dataset.name);
+      if (b.dataset.del && confirm('Delete this note?')) { await api('/notes/' + b.dataset.del, { method: 'DELETE' }); toast('success', 'Note deleted'); load(); }
+    } catch (err) { toast('error', 'Failed', err.message); }
+  };
+  $('noteForm').onsubmit = async e => {
+    e.preventDefault(); if (!fi.files[0]) return toast('error', 'Please choose a PDF file');
+    const fd = new FormData(); fd.append('title', $('title').value); fd.append('subject_id', $('subject').value); fd.append('file', fi.files[0]);
+    $('upBtn').disabled = true;
+    try { await api('/notes', { method: 'POST', form: fd }); toast('success', 'Notes uploaded'); e.target.reset(); $('fileName').textContent = ''; load(); }
+    catch (err) { toast('error', 'Upload failed', err.message); }
+    $('upBtn').disabled = false;
+  };
+  try { const subs = await api('/subjects'); $('subject').innerHTML = subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); await load(); }
+  catch (e) { toast('error', 'Failed to load', e.message); }
+})();
+
+</script>
+</body>
+</html>

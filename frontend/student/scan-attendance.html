@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scan Attendance | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="student" data-page="scan-attendance" data-title="Scan Attendance" data-subtitle="Scan the QR shown by your teacher">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="grid-eq" style="grid-template-columns:1.2fr 1fr">
+        <div class="card anim"><div class="card-header"><div><div class="card-title">QR Scanner</div><div class="card-sub">Point your camera at the QR code. It remains active until your teacher disables attendance!</div></div></div>
+          <div class="scanner-wrap"><div id="qr-reader"></div>
+            <div class="scan-overlay" id="result"><div class="big" id="rIcon"></div><h3 id="rTitle"></h3><p id="rMsg"></p><button class="btn btn-primary" id="again">Scan Again</button></div></div>
+          <div class="flex gap-2 mt-4" style="justify-content:center"><button class="btn btn-primary" id="startBtn">📷 Start Camera</button><button class="btn btn-secondary hidden" id="stopBtn">Stop</button></div>
+          <p class="text-muted center mt-2" style="font-size:12px">Camera access needs <b>https://</b> or <b>localhost</b>. Use the code box if scanning isn't possible.</p></div>
+        <div class="card anim d1"><div class="card-title" style="margin-bottom:14px">Enter code manually</div>
+          <form id="manualForm"><div class="form-group"><label class="form-label">Code from the QR session</label><input class="form-control" id="manual" placeholder="SMARTATTEND:..." required></div>
+          <button class="btn btn-outline btn-block" type="submit">Submit code</button></form>
+          <hr style="border:none;border-top:1px solid var(--border);margin:20px 0">
+          <div class="card-title" style="margin-bottom:10px">Tips</div>
+          <ul class="text-muted" style="font-size:13px;display:grid;gap:8px"><li>✔ Allow camera permission when asked</li><li>✔ Hold steady, QR fully inside the frame</li><li>✔ Attendance can be marked once per subject per day</li><li>✔ Expired? Ask your teacher to refresh the QR</li></ul></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) {
+  let scanner = null, busy = false, running = false;
+  const show = (ok, title, msg) => { $('rIcon').textContent = ok ? '✅' : '❌'; $('rTitle').textContent = title; $('rMsg').textContent = msg; $('result').classList.add('show'); };
+
+  async function locationPayload() { return new Promise(resolve => navigator.geolocation?.getCurrentPosition(p => resolve({latitude:p.coords.latitude, longitude:p.coords.longitude, accuracy_m:p.coords.accuracy}), () => resolve({}), {enableHighAccuracy:true, timeout:10000, maximumAge:0}) || resolve({}); }
+  async function submit(token) {
+    if (busy) return; busy = true;
+    try {
+      const r = await api('/attendance/scan', { method: 'POST', body: { token, ...(await locationPayload()) } });
+      show(true, 'Attendance Marked!', `${r.subject} · ${fmtTime(r.timestamp)}`);
+    } catch (e) { show(false, 'Could not mark attendance', e.message); }
+  }
+  async function stop() { if (scanner && running) { try { await scanner.stop(); } catch (_) {} } running = false; $('startBtn').classList.remove('hidden'); $('stopBtn').classList.add('hidden'); }
+  async function start() {
+    $('result').classList.remove('show'); busy = false;
+    try {
+      scanner = scanner || new Html5Qrcode('qr-reader');
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } },
+        async text => { await stop(); submit(text); }, () => {});
+      running = true; $('startBtn').classList.add('hidden'); $('stopBtn').classList.remove('hidden');
+    } catch (e) { toast('error', 'Camera unavailable', 'Allow camera access (HTTPS/localhost required) or use the code box.'); }
+  }
+  $('startBtn').onclick = start; $('stopBtn').onclick = stop; $('again').onclick = start;
+  $('manualForm').onsubmit = e => { e.preventDefault(); submit($('manual').value); };
+  window.addEventListener('beforeunload', stop);
+}
+
+</script>
+</body>
+</html>

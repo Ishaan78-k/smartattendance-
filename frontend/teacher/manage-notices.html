@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage Notices | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="teacher" data-page="manage-notices" data-title="Manage Notices" data-subtitle="Publish announcements to students">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="grid-eq" style="grid-template-columns:1fr 1.3fr">
+        <div class="card"><div class="card-title" style="margin-bottom:16px">Create Notice</div>
+          <form id="noticeForm">
+            <div class="form-group"><label class="form-label">Title</label><input class="form-control" id="title" required placeholder="e.g. Mid-semester exam schedule"></div>
+            <div class="form-group"><label class="form-label">Category</label><select class="form-control" id="cat"><option>General</option><option>Exam</option><option>Holiday</option><option>Event</option></select></div>
+            <div class="form-group"><label class="form-label">Message</label><textarea class="form-control" id="content" required placeholder="Write your announcement..."></textarea></div>
+            <button class="btn btn-primary btn-block" type="submit">📢 Publish Notice</button></form></div>
+        <div><div class="card-title" style="margin-bottom:14px">Published Notices</div><div id="list" style="display:grid;gap:14px"></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) {
+  async function load() {
+    try { const n = await api('/notices');
+      $('list').innerHTML = n.length ? n.map(x => `<div class="item-card anim"><div style="display:flex;justify-content:space-between;gap:8px"><div class="ttl">${esc(x.title)}</div>${catBadge(x.category)}</div><div class="body">${esc(x.content)}</div>
+        <div class="foot"><span>${fmtDate(x.created_at)} · ${esc(x.posted_by)}</span><button class="btn btn-danger btn-sm" data-del="${x.id}">🗑 Delete</button></div></div>`).join('') : '<div class="empty card"><div class="ic">📭</div>No notices published</div>'; }
+    catch (e) { toast('error', 'Failed to load', e.message); }
+  }
+  $('list').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b || !confirm('Delete this notice?')) return;
+    try { await api('/notices/' + b.dataset.del, { method: 'DELETE' }); toast('success', 'Notice deleted'); load(); } catch (err) { toast('error', 'Failed', err.message); } };
+  $('noticeForm').onsubmit = async e => { e.preventDefault();
+    try { await api('/notices', { method: 'POST', body: { title: $('title').value, content: $('content').value, category: $('cat').value } }); toast('success', 'Notice published'); e.target.reset(); load(); }
+    catch (err) { toast('error', 'Failed', err.message); } };
+  load();
+}
+
+</script>
+</body>
+</html>

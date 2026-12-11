@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notices | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="student" data-page="notices" data-title="Notices" data-subtitle="Announcements from your teachers">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="toolbar"><div class="search"><input class="form-control" id="q" placeholder="🔍 Search notices..."></div>
+        <select class="form-control" id="cat"><option value="">All categories</option><option>General</option><option>Exam</option><option>Holiday</option><option>Event</option></select></div>
+      <div class="cards-grid" id="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  let all = [];
+  const render = () => {
+    const q = $('q').value.toLowerCase(), c = $('cat').value;
+    const list = all.filter(n => (!c || n.category === c) && (n.title + n.content).toLowerCase().includes(q));
+    $('grid').innerHTML = list.length ? list.map(n => `<div class="item-card anim"><div style="display:flex;justify-content:space-between;gap:8px"><div class="ttl">${esc(n.title)}</div>${catBadge(n.category)}</div>
+      <div class="body">${esc(n.content)}</div><div class="foot"><span>👤 ${esc(n.posted_by || 'Admin')}</span><span>${fmtDate(n.created_at)}</span></div></div>`).join('')
+      : '<div class="empty" style="grid-column:1/-1"><div class="ic">📭</div>No notices found</div>';
+  };
+  try { all = await api('/notices'); render(); $('q').oninput = $('cat').onchange = render; }
+  catch (e) { toast('error', 'Failed to load notices', e.message); }
+})();
+
+</script>
+</body>
+</html>

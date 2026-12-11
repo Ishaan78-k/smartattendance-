@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="teacher" data-page="dashboard" data-title="Dashboard" data-subtitle="Overview of attendance activity">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="stats-grid">
+        <div class="stat-card anim d1"><div class="stat-icon orange">👥</div><div><div class="stat-value" id="cStudents">–</div><div class="stat-label">Total Students</div></div></div>
+        <div class="stat-card anim d2"><div class="stat-icon blue">📖</div><div><div class="stat-value" id="cSubjects">–</div><div class="stat-label">Total Subjects</div></div></div>
+        <div class="stat-card anim d3"><div class="stat-icon green">✅</div><div><div class="stat-value" id="cToday">–</div><div class="stat-label">Today's Attendance</div></div></div>
+        <div class="stat-card anim d4"><div class="stat-icon purple">📊</div><div><div class="stat-value" id="cPct">–</div><div class="stat-label">Attendance Percentage</div></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card anim"><div class="card-header"><div><div class="card-title">Attendance by Subject</div><div class="card-sub">Average percentage per subject</div></div><a href="/teacher/generate-qr.html" class="btn btn-primary btn-sm">🔲 Generate QR</a></div><div class="chart-box"><canvas id="subjChart"></canvas></div></div>
+        <div class="card anim d1"><div class="card-header"><div><div class="card-title">Last 7 Days</div><div class="card-sub">Students marked present</div></div></div><div class="chart-box"><canvas id="weekChart"></canvas></div></div>
+      </div>
+      <div class="card anim"><div class="card-header"><div class="card-title">Recent Attendance</div><a href="/teacher/reports.html" class="btn btn-outline btn-sm">View reports →</a></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Subject</th><th>Date</th><th>Time</th><th>Status</th></tr></thead><tbody id="recent"></tbody></table></div></div>
+
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  try {
+    const d = await api('/dashboard/teacher');
+    $('cStudents').textContent = d.total_students; $('cSubjects').textContent = d.total_subjects;
+    $('cToday').textContent = d.today_attendance; $('cPct').textContent = d.attendance_percentage + '%';
+    makeChart('subjChart', { type: 'bar', data: { labels: d.by_subject.map(s => s.code), datasets: [{ data: d.by_subject.map(s => s.percentage), backgroundColor: '#F97316', borderRadius: 8, maxBarThickness: 48 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } } });
+    makeChart('weekChart', { type: 'line', data: { labels: d.last_7_days.map(x => x.label), datasets: [{ data: d.last_7_days.map(x => x.count), borderColor: '#F97316', backgroundColor: 'rgba(249,115,22,.15)', fill: true, tension: .4, pointBackgroundColor: '#F97316' }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    $('recent').innerHTML = d.recent.length ? d.recent.map(r => `<tr><td><div class="table-user"><div class="avatar">${esc(initials(r.student))}</div><div><div class="nm">${esc(r.student)}</div><div class="em">${esc(r.roll_number)}</div></div></div></td>
+      <td>${esc(r.subject)}</td><td>${fmtDate(r.date)}</td><td>${esc(r.time)}</td><td><span class="badge badge-success">${r.status}</span></td></tr>`).join('') : emptyRow(5, '📭', 'No attendance recorded yet');
+  } catch (e) { toast('error', 'Could not load dashboard', e.message); }
+})();
+
+</script>
+</body>
+</html>

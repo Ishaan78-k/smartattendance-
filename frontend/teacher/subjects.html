@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subjects | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="teacher" data-page="subjects" data-title="Subjects" data-subtitle="Add, edit and remove subjects">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="page-header-row page-header"><div><h1>Manage Subjects</h1><p>Subjects appear in QR generation, reports and notes.</p></div><button class="btn btn-primary" id="addBtn">＋ Add Subject</button></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Subject</th><th>Code</th><th>Department</th><th>Teacher</th><th>Lectures</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="modal-overlay" id="subModal"><div class="modal"><div class="modal-header"><div class="modal-title" id="subTitle">Add Subject</div><button class="modal-close" onclick="closeModal('subModal')">✕</button></div>
+        <form id="subForm"><input type="hidden" id="subId">
+          <div class="form-group"><label class="form-label">Subject name</label><input class="form-control" id="subName" required placeholder="e.g. Operating Systems"></div>
+          <div class="form-row"><div class="form-group"><label class="form-label">Code</label><input class="form-control" id="subCode" required placeholder="CS301"></div><div class="form-group"><label class="form-label">Department</label><input class="form-control" id="subDept"></div></div>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('subModal')">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form></div></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) {
+  let all = [];
+  async function load() {
+    try { all = await api('/subjects');
+      $('rows').innerHTML = all.length ? all.map(s => `<tr><td><b>${esc(s.name)}</b></td><td><span class="badge badge-orange">${esc(s.code)}</span></td><td>${esc(s.department) || '–'}</td><td>${esc(s.teacher_name) || '–'}</td><td>${s.lectures}</td>
+        <td><div class="actions"><button class="btn btn-secondary btn-sm" onclick="edit(${s.id})">✏️ Edit</button><button class="btn btn-danger btn-sm" onclick="del(${s.id})">🗑</button></div></td></tr>`).join('') : emptyRow(6, '📖', 'No subjects yet – add your first one'); }
+    catch (e) { toast('error', 'Failed to load', e.message); }
+  }
+  $('addBtn').onclick = () => { $('subForm').reset(); $('subId').value = ''; $('subTitle').textContent = 'Add Subject'; openModal('subModal'); };
+  window.edit = id => { const s = all.find(x => x.id === id); $('subId').value = id; $('subName').value = s.name; $('subCode').value = s.code; $('subDept').value = s.department; $('subTitle').textContent = 'Edit Subject'; openModal('subModal'); };
+  window.del = async id => { if (!confirm('Delete this subject? Attendance, QR sessions and notes for it will also be removed.')) return; try { await api('/subjects/' + id, { method: 'DELETE' }); toast('success', 'Subject deleted'); load(); } catch (e) { toast('error', 'Failed', e.message); } };
+  $('subForm').onsubmit = async e => {
+    e.preventDefault(); const id = $('subId').value; const body = { name: $('subName').value, code: $('subCode').value, department: $('subDept').value };
+    try { await api(id ? '/subjects/' + id : '/subjects', { method: id ? 'PUT' : 'POST', body }); closeModal('subModal'); toast('success', id ? 'Subject updated' : 'Subject added'); load(); }
+    catch (err) { toast('error', 'Failed', err.message); }
+  };
+  load();
+}
+
+</script>
+</body>
+</html>

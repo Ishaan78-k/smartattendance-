@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="student" data-page="dashboard" data-title="Dashboard" data-subtitle="Your attendance at a glance">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="stats-grid">
+        <div class="stat-card anim d1"><div class="stat-icon orange">📊</div><div><div class="stat-value" id="cOverall">–</div><div class="stat-label">Overall Attendance</div></div></div>
+        <div class="stat-card anim d2"><div class="stat-icon blue">📖</div><div><div class="stat-value" id="cSubjects">–</div><div class="stat-label">Subjects Enrolled</div></div></div>
+        <div class="stat-card anim d3"><div class="stat-icon green">✅</div><div><div class="stat-value" id="cToday" style="font-size:19px;padding-top:4px">–</div><div class="stat-label">Today's Status</div></div></div>
+        <div class="stat-card anim d4"><div class="stat-icon purple">📢</div><div><div class="stat-value" id="cNotices">–</div><div class="stat-label">New Notices (7 days)</div></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card anim"><div class="card-header"><div><div class="card-title">Subject-wise Attendance</div><div class="card-sub">Percentage per subject</div></div>
+          <a href="/student/scan-attendance.html" class="btn btn-primary btn-sm">📷 Scan QR</a></div>
+          <div class="chart-box"><canvas id="subjChart"></canvas></div></div>
+        <div class="card anim"><div class="card-header"><div class="card-title">Overall</div></div>
+          <div class="ring-wrap"><div class="ring"><svg width="110" height="110" viewBox="0 0 110 110"><circle class="bg" cx="55" cy="55" r="48"/><circle class="fg" id="ringFg" cx="55" cy="55" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg><div class="tx" id="ringTx">0%</div></div>
+            <div><div id="ringMsg" style="font-weight:600"></div><div class="text-muted" style="font-size:12px">75% is the usual minimum requirement</div></div></div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:18px 0">
+          <div class="card-title" style="margin-bottom:12px">Latest Notices</div><div id="recentNotices"></div></div>
+      </div>
+      <div class="card anim"><div class="card-title" style="margin-bottom:18px">Subject Breakdown</div><div id="subjectList"></div></div>
+
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  try {
+    const d = await api('/dashboard/student');
+    $('cOverall').textContent = d.overall_percentage + '%'; $('cSubjects').textContent = d.subjects_enrolled;
+    $('cToday').innerHTML = d.today_marked ? `<span style="color:var(--success)">${esc(d.today_status)}</span>` : `<span style="color:var(--text-2)">${esc(d.today_status)}</span>`;
+    $('cNotices').textContent = d.new_notices;
+    $('ringTx').textContent = d.overall_percentage + '%';
+    setTimeout(() => $('ringFg').style.strokeDashoffset = 301.6 * (1 - d.overall_percentage / 100), 100);
+    $('ringMsg').textContent = d.overall_percentage >= 75 ? '🎉 You are on track!' : d.subjects.length ? '⚠️ Below the 75% target' : 'No lectures yet';
+    makeChart('subjChart', { type: 'bar', data: { labels: d.subjects.map(s => s.code),
+      datasets: [{ label: 'Attendance %', data: d.subjects.map(s => s.percentage), backgroundColor: '#F97316', borderRadius: 8, maxBarThickness: 46 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } } });
+    $('subjectList').innerHTML = d.subjects.length ? d.subjects.map(s => `<div class="subject-row"><div class="top"><span>${esc(s.name)} <small>(${esc(s.code)})</small></span><span>${s.attended}/${s.lectures} · <b>${s.percentage}%</b></span></div>
+      <div class="progress"><span class="${pctColor(s.percentage)}" data-w="${s.percentage}" style="width:0"></span></div></div>`).join('') : '<div class="empty">No subjects yet</div>';
+    $('recentNotices').innerHTML = d.recent_notices.length ? d.recent_notices.map(n => `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;font-size:13px"><span>${esc(n.title)}</span>${catBadge(n.category)}</div>`).join('') : '<span class="text-muted">No notices</span>';
+    animateBars();
+  } catch (e) { toast('error', 'Could not load dashboard', e.message); }
+})();
+
+</script>
+</body>
+</html>

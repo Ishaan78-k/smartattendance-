@@ -1,0 +1,30 @@
+name: smartattend_app
+description: SmartAttend - QR Based Attendance Management (Flutter client)
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.4.0                  # HTTP client
+  shared_preferences: ^2.2.2   # stores JWT + server URL
+  mobile_scanner: ^5.2.3
+  permission_handler: ^11.3.1
+  geolocator: ^13.0.2       # QR scanner (student)
+  qr_flutter: ^4.1.0           # QR generator (teacher)
+  fl_chart: ^0.69.0            # charts
+  path_provider: ^2.1.2        # temp dir for downloads
+  open_filex: ^4.4.0           # open downloaded PDF / Excel
+  file_picker: ^8.1.2          # pick PDF / Excel files
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

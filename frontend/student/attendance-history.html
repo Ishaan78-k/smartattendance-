@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Attendance History | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="student" data-page="attendance-history" data-title="Attendance History" data-subtitle="Every lecture, present or absent">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-card"><div class="stat-icon orange">📊</div><div><div class="stat-value" id="sOverall">–</div><div class="stat-label">Overall</div></div></div>
+        <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value" id="sAtt">–</div><div class="stat-label">Lectures Attended</div></div></div>
+        <div class="stat-card"><div class="stat-icon blue">🎓</div><div><div class="stat-value" id="sTot">–</div><div class="stat-label">Total Lectures</div></div></div>
+      </div>
+      <div class="card" style="margin-bottom:24px"><div class="card-title" style="margin-bottom:16px">Subject-wise Attendance</div><div id="subjList" class="cards-grid"></div></div>
+      <div class="toolbar"><select class="form-control" id="fSubject"><option value="">All subjects</option></select>
+        <select class="form-control" id="fStatus"><option value="">All status</option><option>Present</option><option>Absent</option></select></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Subject</th><th>Status</th><th>Marked At</th></tr></thead><tbody id="rows"></tbody></table></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  let all = [];
+  const render = () => {
+    const s = $('fSubject').value, st = $('fStatus').value;
+    const rows = all.filter(r => (!s || r.subject_id == s) && (!st || r.status === st));
+    $('rows').innerHTML = rows.length ? rows.map(r => `<tr><td>${fmtDate(r.date)}</td><td><b>${esc(r.subject)}</b> <span class="text-muted">${esc(r.code)}</span></td>
+      <td><span class="badge ${r.status === 'Present' ? 'badge-success' : 'badge-danger'}">${r.status}</span></td><td>${r.timestamp ? fmtTime(r.timestamp) : '–'}</td></tr>`).join('') : emptyRow(4, '📭', 'No records found');
+  };
+  try {
+    const [sum, hist] = await Promise.all([api('/attendance/my/summary'), api('/attendance/my')]);
+    all = hist;
+    $('sOverall').textContent = sum.overall_percentage + '%'; $('sAtt').textContent = sum.attended; $('sTot').textContent = sum.total_lectures;
+    $('subjList').innerHTML = sum.subjects.map(s => `<div class="item-card"><div class="ttl">${esc(s.name)}</div><div class="meta">${esc(s.code)} · ${s.attended}/${s.lectures} lectures</div>
+      <div class="progress"><span class="${pctColor(s.percentage)}" data-w="${s.percentage}" style="width:0"></span></div><div class="foot"><span>Attendance</span>${pctBadge(s.percentage)}</div></div>`).join('');
+    $('fSubject').innerHTML += sum.subjects.map(s => `<option value="${s.subject_id}">${esc(s.name)}</option>`).join('');
+    $('fSubject').onchange = $('fStatus').onchange = render; render(); animateBars();
+  } catch (e) { toast('error', 'Failed to load', e.message); }
+})();
+
+</script>
+</body>
+</html>

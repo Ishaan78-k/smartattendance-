@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign In | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="/assets/css/auth.css">
+</head>
+<body>
+<div class="auth-page">
+  <!-- Left: orange gradient branding -->
+  <section class="auth-left">
+    <div class="brand"><div class="logo-icon">📲</div>SmartAttend</div>
+    <div>
+      <h1>Attendance that takes one scan.</h1>
+      <p>Secure QR attendance for modern classrooms – with live reports, notes and notices in one place.</p>
+      <ul class="auth-points">
+        <li><b>✓</b> Teacher-controlled persistent QR sessions</li>
+        <li><b>✓</b> Duplicate attendance prevention</li>
+        <li><b>✓</b> Excel import &amp; export</li>
+      </ul>
+    </div>
+    <small style="opacity:.8">© 2026 SmartAttend</small>
+  </section>
+
+  <!-- Right: form -->
+  <section class="auth-right">
+    <div class="auth-box">
+      <h2>Welcome back 👋</h2>
+      <p class="sub">Sign in to continue to your dashboard.</p>
+
+      <div class="role-toggle" id="roleToggle">
+        <button type="button" data-role="student" class="active">🎓 Student</button>
+        <button type="button" data-role="teacher">👩‍🏫 Teacher</button>
+      </div>
+
+      <div class="error-msg" id="err"></div>
+      <form id="loginForm">
+        <div class="form-group"><label class="form-label">Email</label>
+          <div class="input-icon"><span class="ic">✉️</span><input class="form-control" type="email" id="email" placeholder="you@college.edu" required></div></div>
+        <div class="form-group"><label class="form-label">Password</label>
+          <div class="input-icon"><span class="ic">🔒</span><input class="form-control" type="password" id="password" placeholder="••••••••" required>
+            <button type="button" class="eye" id="eye">👁️</button></div></div>
+        <div class="auth-row"><label><input type="checkbox" checked> Remember me</label><a href="#" id="forgotLink">Forgot password?</a></div>
+        <button class="btn btn-primary btn-block btn-lg" id="loginBtn" type="submit">Sign In</button>
+      </form>
+
+      <div class="demo-box"><b>Demo accounts</b><br>
+        Student: student@smartattend.com / change-me-now-456<br>
+        Teacher: admin@smartattend.com / change-me-now-123</div>
+      <p class="center mt-4" style="font-size:13px"><a href="/" style="color:var(--primary);font-weight:600">← Back to home</a></p>
+    </div>
+  </section>
+</div>
+
+<!-- Forgot password modal (UI) -->
+<div class="modal-overlay" id="forgotModal"><div class="modal">
+  <div class="modal-header"><div class="modal-title">🔑 Reset password</div><button class="modal-close" onclick="closeModal('forgotModal')">✕</button></div>
+  <p class="text-muted mb-4">Enter your registered email and we'll send you reset instructions.</p>
+  <form id="forgotForm">
+    <div class="form-group"><label class="form-label">Email</label><input class="form-control" type="email" id="fpEmail" required placeholder="you@college.edu"></div>
+    <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('forgotModal')">Cancel</button><button class="btn btn-primary" type="submit">Send reset link</button></div>
+  </form>
+</div></div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+// Already logged in? go straight to the dashboard
+if (Auth.token() && Auth.role()) location.href = `/${Auth.role()}/dashboard.html`;
+
+let role = 'student';
+document.querySelectorAll('#roleToggle button').forEach(b => b.onclick = () => {
+  role = b.dataset.role;
+  document.querySelectorAll('#roleToggle button').forEach(x => x.classList.toggle('active', x === b));
+});
+$('eye').onclick = () => $('password').type = $('password').type === 'password' ? 'text' : 'password';
+$('forgotLink').onclick = e => { e.preventDefault(); openModal('forgotModal'); };
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('loginBtn'), err = $('err'); err.style.display = 'none';
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: { email: $('email').value, password: $('password').value, role } });
+    Auth.save(data);
+    location.href = `/${data.role}/dashboard.html`;
+  } catch (ex) {
+    err.textContent = ex.message; err.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Sign In';
+  }
+};
+$('forgotForm').onsubmit = async e => {
+  e.preventDefault();
+  try { const r = await api('/auth/forgot-password', { method: 'POST', body: { email: $('fpEmail').value, role } }); closeModal('forgotModal'); toast('success', 'Check your inbox', r.message); }
+  catch (ex) { toast('error', 'Error', ex.message); }
+};
+</script>
+</body>
+</html>

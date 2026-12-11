@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Students | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="teacher" data-page="students" data-title="Students" data-subtitle="Manage and import students">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="page-header-row page-header"><div><h1>Manage Students</h1><p>Add students manually or bulk-import from Excel.</p></div>
+        <div class="flex gap-2" style="flex-wrap:wrap"><button class="btn btn-secondary" id="tplBtn">⬇ Template</button><button class="btn btn-excel" onclick="openModal('importModal')">📥 Import Excel</button><button class="btn btn-primary" id="addBtn">＋ Add Student</button></div></div>
+      <div class="toolbar"><div class="search"><input class="form-control" id="q" placeholder="🔍 Search by name, roll number, email..."></div><select class="form-control" id="dept"><option value="">All departments</option></select></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Roll No.</th><th>Department</th><th>Attendance</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+
+      <div class="modal-overlay" id="stuModal"><div class="modal"><div class="modal-header"><div class="modal-title" id="stuTitle">Add Student</div><button class="modal-close" onclick="closeModal('stuModal')">✕</button></div>
+        <form id="stuForm"><input type="hidden" id="sId">
+          <div class="form-group"><label class="form-label">Full name</label><input class="form-control" id="sName" required></div>
+          <div class="form-row"><div class="form-group"><label class="form-label">Roll number</label><input class="form-control" id="sRoll" required></div><div class="form-group"><label class="form-label">Department</label><input class="form-control" id="sDept"></div></div>
+          <div class="form-group"><label class="form-label">Email</label><input class="form-control" type="email" id="sEmail" required></div>
+          <div class="form-group"><label class="form-label">Phone</label><input class="form-control" id="sPhone"></div>
+          <p class="text-muted" style="font-size:12px" id="pwHint">Default password = roll number.</p>
+          <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('stuModal')">Cancel</button><button class="btn btn-primary" type="submit">Save</button></div></form></div></div>
+
+      <div class="modal-overlay" id="importModal"><div class="modal"><div class="modal-header"><div class="modal-title">Import from Excel</div><button class="modal-close" onclick="closeModal('importModal')">✕</button></div>
+        <div class="upload-zone" id="drop"><div class="ic">📄</div><h3>Drop your .xlsx file here</h3><p>Columns: Student Name, Roll Number, Email, Department</p><p id="fileName" style="margin-top:8px;color:var(--primary);font-weight:600"></p></div>
+        <input type="file" id="xlsx" accept=".xlsx,.xlsm" class="hidden">
+        <div id="importResult" class="text-muted mt-4" style="font-size:13px"></div>
+        <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('importModal')">Close</button><button class="btn btn-excel" id="importBtn">Upload &amp; Import</button></div></div></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) {
+  let all = [];
+  const render = () => {
+    const q = $('q').value.toLowerCase(), d = $('dept').value;
+    const list = all.filter(s => (!d || s.department === d) && (s.name + s.roll_number + s.email).toLowerCase().includes(q));
+    $('rows').innerHTML = list.length ? list.map(s => `<tr><td><div class="table-user"><div class="avatar">${esc(initials(s.name))}</div><div><div class="nm">${esc(s.name)}</div><div class="em">${esc(s.email)}</div></div></div></td>
+      <td>${esc(s.roll_number)}</td><td>${esc(s.department) || '–'}</td><td>${pctBadge(s.attendance_percentage)}</td>
+      <td><div class="actions"><button class="btn btn-secondary btn-sm" onclick="edit(${s.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="del(${s.id})">🗑</button></div></td></tr>`).join('') : emptyRow(5, '👥', 'No students found');
+  };
+  async function load() {
+    try { all = await api('/students'); const deps = [...new Set(all.map(s => s.department).filter(Boolean))];
+      $('dept').innerHTML = '<option value="">All departments</option>' + deps.map(d => `<option>${esc(d)}</option>`).join(''); render(); }
+    catch (e) { toast('error', 'Failed to load', e.message); }
+  }
+  $('q').oninput = $('dept').onchange = render;
+  $('addBtn').onclick = () => { $('stuForm').reset(); $('sId').value = ''; $('stuTitle').textContent = 'Add Student'; $('pwHint').classList.remove('hidden'); openModal('stuModal'); };
+  window.edit = id => { const s = all.find(x => x.id === id); $('sId').value = id; $('sName').value = s.name; $('sRoll').value = s.roll_number; $('sDept').value = s.department; $('sEmail').value = s.email; $('sPhone').value = s.phone;
+    $('stuTitle').textContent = 'Edit Student'; $('pwHint').classList.add('hidden'); openModal('stuModal'); };
+  window.del = async id => { if (!confirm('Delete this student and all their attendance?')) return; try { await api('/students/' + id, { method: 'DELETE' }); toast('success', 'Student deleted'); load(); } catch (e) { toast('error', 'Failed', e.message); } };
+  $('stuForm').onsubmit = async e => {
+    e.preventDefault(); const id = $('sId').value;
+    const body = { name: $('sName').value, roll_number: $('sRoll').value, department: $('sDept').value, email: $('sEmail').value, phone: $('sPhone').value };
+    try { await api(id ? '/students/' + id : '/students', { method: id ? 'PUT' : 'POST', body }); closeModal('stuModal'); toast('success', id ? 'Student updated' : 'Student added'); load(); }
+    catch (err) { toast('error', 'Failed', err.message); }
+  };
+  $('tplBtn').onclick = () => downloadFile('/students/template', 'students_template.xlsx').catch(e => toast('error', 'Failed', e.message));
+  // Excel import
+  const drop = $('drop'), fi = $('xlsx');
+  drop.onclick = () => fi.click(); fi.onchange = () => $('fileName').textContent = fi.files[0] ? fi.files[0].name : '';
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e => { fi.files = e.dataTransfer.files; fi.onchange(); });
+  $('importBtn').onclick = async () => {
+    if (!fi.files[0]) return toast('error', 'Choose an Excel file first');
+    const fd = new FormData(); fd.append('file', fi.files[0]); $('importBtn').disabled = true;
+    try { const r = await api('/students/upload-excel', { method: 'POST', form: fd });
+      $('importResult').innerHTML = `✅ <b>${r.inserted}</b> students imported · <b>${r.skipped}</b> skipped` + (r.details.length ? '<br>' + r.details.map(esc).join('<br>') : '');
+      toast('success', 'Import complete', `${r.inserted} added, ${r.skipped} skipped`); load(); }
+    catch (e) { toast('error', 'Import failed', e.message); }
+    $('importBtn').disabled = false;
+  };
+  load();
+}
+
+</script>
+</body>
+</html>

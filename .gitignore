@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+backend/venv/
+.env
+
+# Local database and uploads
+backend/attendance.db
+backend/uploads/
+
+# Flutter
+smartattend_app/build/
+smartattend_app/.dart_tool/
+smartattend_app/android/local.properties
+smartattend_app/backup/
+
+# IDE
+.vscode/
+.idea/

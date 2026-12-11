@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notes | SmartAttend</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+
+</head>
+<body data-role="student" data-page="notes" data-title="Notes" data-subtitle="Download study material (PDF)">
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="toolbar"><div class="search"><input class="form-control" id="q" placeholder="🔍 Search notes..."></div><select class="form-control" id="subj"><option value="">All subjects</option></select></div>
+      <div class="cards-grid" id="grid"></div>
+
+    </main>
+  </div>
+</div>
+
+<script src="/assets/js/common.js"></script>
+<script>
+
+if (initLayout()) (async () => {
+  let all = [];
+  const render = () => {
+    const q = $('q').value.toLowerCase(), s = $('subj').value;
+    const list = all.filter(n => (!s || n.subject_id == s) && (n.title + n.subject_name).toLowerCase().includes(q));
+    $('grid').innerHTML = list.length ? list.map(n => `<div class="item-card anim"><div class="file-icon">📕</div><div class="ttl">${esc(n.title)}</div>
+      <div class="meta">${esc(n.subject_name)} · ${fmtSize(n.size)}<br>Uploaded ${fmtDate(n.uploaded_at)} by ${esc(n.uploaded_by)}</div>
+      <div class="foot"><span></span><button class="btn btn-primary btn-sm" data-id="${n.id}" data-name="${esc(n.filename)}" onclick="dl(this)">⬇ Download</button></div></div>`).join('')
+      : '<div class="empty" style="grid-column:1/-1"><div class="ic">📭</div>No notes available</div>';
+  };
+  window.dl = async b => { try { await downloadFile(`/notes/${b.dataset.id}/download`, b.dataset.name); } catch (e) { toast('error', 'Download failed', e.message); } };
+  try {
+    const [notes, subs] = await Promise.all([api('/notes'), api('/subjects')]);
+    all = notes; $('subj').innerHTML += subs.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+    render(); $('q').oninput = $('subj').onchange = render;
+  } catch (e) { toast('error', 'Failed to load notes', e.message); }
+})();
+
+</script>
+</body>
+</html>
